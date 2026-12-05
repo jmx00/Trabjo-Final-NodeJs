@@ -1,0 +1,362 @@
+{
+  "info": {
+    "_postman_id": "d6aa3207-a078-4e15-8efa-4167fc111c12",
+    "name": "Backend de personal",
+    "description": "Pruebas locales y desplegadas. Define authUrl, gestionUrl, reportesUrl, token y oauthCode en el entorno de Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Salud",
+      "item": [
+        { "name": "Autenticación", "request": { "method": "GET", "url": "{{authUrl}}/" } },
+        { "name": "Gestión", "request": { "method": "GET", "url": "{{gestionUrl}}/" } },
+        { "name": "Reportes", "request": { "method": "GET", "url": "{{reportesUrl}}/" } }
+      ]
+    },
+    {
+      "name": "Autenticación",
+      "item": [
+        {
+          "name": "Registrar cuenta",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"correo\": \"aprendiz@example.com\",\n  \"password\": \"ClaveSegura123\",\n  \"nombre\": \"Aprendiz Ejemplo\"\n}" },
+            "url": "{{authUrl}}/api/auth/registro"
+          }
+        },
+        {
+          "name": "Verificar correo",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"correo\": \"aprendiz@example.com\",\n  \"codigo\": \"{{verificationCode}}\"\n}" },
+            "url": "{{authUrl}}/api/auth/verificar"
+          }
+        },
+        {
+          "name": "Reenviar verificación",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"correo\": \"aprendiz@example.com\" }" },
+            "url": "{{authUrl}}/api/auth/reenviar-verificacion"
+          }
+        },
+        {
+          "name": "Login correcto",
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code === 200) {",
+                "  const body = pm.response.json();",
+                "  if (body.token) pm.environment.set('token', body.token);",
+                "}"
+              ]
+            }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"correo\": \"aprendiz@example.com\",\n  \"password\": \"ClaveSegura123\"\n}" },
+            "url": "{{authUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login con credenciales erradas (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"correo\": \"no-existe@example.com\", \"password\": \"ClaveErrada123\" }" },
+            "url": "{{authUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Canjear código OAuth",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"codigo\": \"{{oauthCode}}\" }" },
+            "url": "{{authUrl}}/api/auth/oauth/token"
+          }
+        },
+        {
+          "name": "Perfil de cuenta",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{authUrl}}/api/auth/perfil"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gestión de personal",
+      "item": [
+        {
+          "name": "Personas activas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Crear persona",
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code === 201) {",
+                "  pm.environment.set('personId', pm.response.json().usuario.id);",
+                "}"
+              ]
+            }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"nombres\": \"Persona\",\n  \"apellidos\": \"Ficticia\",\n  \"fechaNacimiento\": \"1995-05-15\",\n  \"ciudad\": \"Bogotá\"\n}" },
+            "url": "{{gestionUrl}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Detalle de persona",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/usuarios/{{personId}}"
+          }
+        },
+        {
+          "name": "Actualizar persona",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"nombres\": \"Persona Actualizada\", \"apellidos\": \"Ficticia\", \"fechaNacimiento\": \"1995-05-15\", \"ciudad\": \"Cali\" }" },
+            "url": "{{gestionUrl}}/api/usuarios/{{personId}}"
+          }
+        },
+        {
+          "name": "Crear persona sin token (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"nombres\": \"Sin\", \"apellidos\": \"Sesión\", \"fechaNacimiento\": \"1995-05-15\", \"ciudad\": \"Bogotá\" }" },
+            "url": "{{gestionUrl}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Teléfonos",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/telefonos"
+          }
+        },
+        {
+          "name": "Crear teléfono",
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code === 201) {",
+                "  pm.environment.set('phoneId', pm.response.json().telefono.id);",
+                "}"
+              ]
+            }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"usuarioId\": \"{{personId}}\", \"numero\": \"+573001234567\", \"tipo\": \"Celular\", \"activo\": true }" },
+            "url": "{{gestionUrl}}/api/telefonos"
+          }
+        },
+        {
+          "name": "Teléfonos por persona",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/telefonos/usuario/{{personId}}"
+          }
+        },
+        {
+          "name": "Actualizar teléfono",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"usuarioId\": \"{{personId}}\", \"numero\": \"+573001234568\", \"tipo\": \"Trabajo\", \"activo\": true }" },
+            "url": "{{gestionUrl}}/api/telefonos/{{phoneId}}"
+          }
+        },
+        {
+          "name": "Eliminar teléfono",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/telefonos/{{phoneId}}"
+          }
+        },
+        {
+          "name": "Redes sociales",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/redes-sociales"
+          }
+        },
+        {
+          "name": "Crear red social",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('networkName', `Red de prueba ${Date.now()}`);"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.environment.set('networkId', pm.response.json().redSocial.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"nombre\": \"{{networkName}}\" }" },
+            "url": "{{gestionUrl}}/api/redes-sociales"
+          }
+        },
+        {
+          "name": "Actualizar red social",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"nombre\": \"Red de prueba actualizada\" }" },
+            "url": "{{gestionUrl}}/api/redes-sociales/{{networkId}}"
+          }
+        },
+        {
+          "name": "Perfiles sociales",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/perfiles-sociales"
+          }
+        },
+        {
+          "name": "Crear perfil social",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"redSocialId\": \"{{networkId}}\", \"usuarioId\": \"{{personId}}\", \"urlPerfil\": \"https://example.com/persona\" }" },
+            "url": "{{gestionUrl}}/api/perfiles-sociales"
+          }
+        },
+        {
+          "name": "Perfiles sociales por persona",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/perfiles-sociales/usuario/{{personId}}"
+          }
+        },
+        {
+          "name": "Actualizar perfil social",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"urlPerfil\": \"https://example.com/persona-actualizada\" }" },
+            "url": "{{gestionUrl}}/api/perfiles-sociales/{{networkId}}/{{personId}}"
+          }
+        },
+        {
+          "name": "Eliminar perfil social",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/perfiles-sociales/{{networkId}}/{{personId}}"
+          }
+        },
+        {
+          "name": "Eliminar persona (lógico)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/usuarios/{{personId}}"
+          }
+        },
+        {
+          "name": "Eliminar red social",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{gestionUrl}}/api/redes-sociales/{{networkId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reportes",
+      "item": [
+        {
+          "name": "Descargar PDF de personas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{reportesUrl}}/api/reportes/personas"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "authUrl", "value": "http://localhost:3001" },
+    { "key": "gestionUrl", "value": "http://localhost:3000" },
+    { "key": "reportesUrl", "value": "http://localhost:3002" },
+    { "key": "token", "value": "" },
+    { "key": "verificationCode", "value": "" },
+    { "key": "oauthCode", "value": "" },
+    { "key": "personId", "value": "" },
+    { "key": "phoneId", "value": "" },
+    { "key": "networkId", "value": "" },
+    { "key": "networkName", "value": "" }
+  ]
+}
