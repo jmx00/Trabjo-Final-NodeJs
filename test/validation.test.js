@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { types } = require('pg');
 const validation = require('../src/utils/validation');
 const Person = require('../src/models/person');
 const Phone = require('../src/models/phone');
@@ -17,6 +18,12 @@ test('accepts real non-future dates and rejects impossible or future dates', () 
   assert.throws(() => validation.date('2001-02-29'), /Datos inválidos/);
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   assert.throws(() => validation.date(tomorrow), /Datos inválidos/);
+});
+
+test('normalizes PostgreSQL Date values without changing their calendar date', () => {
+  const postgresDate = types.getTypeParser(1082, 'text')('2000-02-29');
+  assert.equal(validation.date(postgresDate), '2000-02-29');
+  assert.throws(() => validation.date(new Date(Number.NaN)), /Datos inválidos/);
 });
 
 test('calculates age before or after the birthday in the current year', () => {
