@@ -11,9 +11,31 @@ if (process.env.JWT_SECRET.length < 32) {
 
 const verificationCodeTtlMinutes = Number(process.env.VERIFICATION_CODE_TTL_MINUTES || 15);
 const oauthCodeTtlSeconds = Number(process.env.OAUTH_CODE_TTL_SECONDS || 300);
+const oauthReturnOrigins = (process.env.OAUTH_RETURN_ORIGINS ||
+  'http://localhost:8083,http://127.0.0.1:8083')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const oauthAppScheme = process.env.OAUTH_APP_SCHEME || 'backendpersonal';
 if (!Number.isFinite(verificationCodeTtlMinutes) || verificationCodeTtlMinutes < 1 ||
     !Number.isFinite(oauthCodeTtlSeconds) || oauthCodeTtlSeconds < 1) {
   throw new Error('Los vencimientos de códigos deben ser números positivos');
+}
+if (!/^[a-z][a-z0-9+.-]*$/i.test(oauthAppScheme)) {
+  throw new Error('OAUTH_APP_SCHEME debe ser un esquema URI válido');
+}
+for (const origin of oauthReturnOrigins) {
+  let parsedOrigin;
+  try {
+    parsedOrigin = new URL(origin);
+  } catch {
+    throw new Error('OAUTH_RETURN_ORIGINS debe contener orígenes HTTP(S) válidos');
+  }
+  if (!['http:', 'https:'].includes(parsedOrigin.protocol) ||
+      parsedOrigin.origin !== origin || parsedOrigin.pathname !== '/' ||
+      parsedOrigin.search || parsedOrigin.hash) {
+    throw new Error('OAUTH_RETURN_ORIGINS debe contener solo orígenes HTTP(S), sin rutas');
+  }
 }
 
 module.exports = {
@@ -24,6 +46,8 @@ module.exports = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1h',
   corsOrigins: process.env.CORS_ORIGINS || '*',
   appRedirectUrl: process.env.APP_REDIRECT_URL || 'http://localhost:3001/api/auth/oauth/resultado',
+  oauthReturnOrigins,
+  oauthAppScheme,
   oauthCodeTtlSeconds: Math.min(300, oauthCodeTtlSeconds),
   verificationCodeTtlMinutes: Math.min(15, verificationCodeTtlMinutes),
   emailJs: {

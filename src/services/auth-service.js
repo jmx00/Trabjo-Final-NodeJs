@@ -1,3 +1,4 @@
+const { createHmac, timingSafeEqual } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 const repository = require('../repositories/auth-repository');
@@ -86,31 +87,118 @@ async function login(body) {
   return issueJwt(account);
 }
 
-async function beginOAuth(provider) {
+function validateOAuthAppOrigin(value) {
+  let parsedOrigin;
+  try {
+    parsedOrigin = new URL(value);
+  } catch {
+    throw new HttpError(400, 'El origen de la aplicación no es válido');
+  }
+  if (!config.oauthReturnOrigins.includes(value) || parsedOrigin.origin !== value) {
+    throw new HttpError(400, 'El origen de la aplicación no está autorizado para OAuth');
+  }
+  return value;
+}
+
+function validateNativeRedirectUri(value) {
+  let redirectUri;
+  try {
+    redirectUri = new URL(value);
+  } catch {
+    throw new HttpError(400, 'El enlace de retorno de la aplicación no es válido');
+  }
+  if (redirectUri.protocol !== `${config.oauthAppScheme}:` ||
+      redirectUri.hostname !== 'oauth' || redirectUri.pathname ||
+      redirectUri.search || redirectUri.hash || redirectUri.username ||
+      redirectUri.password || redirectUri.port) {
+    throw new HttpError(400, 'El enlace de retorno de la aplicación no está autorizado');
+  }
+  return redirectUri.toString();
+}
+
+function createOAuthState({ nonce, appOrigin, redirectUri }) {
+  const payload = Buffer.from(JSON.stringify({ nonce, appOrigin, redirectUri })).toString('base64url');
+  const signature = createHmac('sha256', config.jwtSecret).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function readOAuthState(state) {
+  if (typeof state !== 'string') throw new HttpError(400, 'El estado OAuth es inválido o expiró');
+  const separator = state.lastIndexOf('.');
+  if (separator <= 0) throw new HttpError(400, 'El estado OAuth es inválido o expiró');
+  const payload = state.slice(0, separator);
+  const signature = state.slice(separator + 1);
+  const expected = createHmac('sha256', config.jwtSecret).update(payload).digest();
+  const actual = Buffer.from(signature, 'base64url');
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+    throw new HttpError(400, 'El estado OAuth es inválido o expiró');
+  }
+  let stateData;
+  try {
+    stateData = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'El estado OAuth es inválido o expiró');
+  }
+  if (!stateData || typeof stateData.nonce !== 'string' ||
+      !/^[A-Za-z0-9_-]{40,50}$/.test(stateData.nonce)) {
+    throw new HttpError(400, 'El estado OAuth es inválido o expiró');
+  }
+  return {
+    nonce: stateData.nonce,
+    appOrigin: stateData.appOrigin ? validateOAuthAppOrigin(stateData.appOrigin) : null,
+    redirectUri: stateData.redirectUri ? validateNativeRedirectUri(stateData.redirectUri) : null
+  };
+}
+
+async function beginOAuth(provider, query = {}) {
   const strategy = getStrategy(provider);
-  const state = randomToken(32);
+  const appOrigin = query.app_origin ? validateOAuthAppOrigin(query.app_origin) : null;
+  const redirectUri = query.redirect_uri ? validateNativeRedirectUri(query.redirect_uri) : null;
+  if (appOrigin && redirectUri) {
+    throw new HttpError(400, 'El inicio de sesión no puede tener dos destinos de retorno');
+  }
+  const nonce = randomToken(32);
+  const state = createOAuthState({ nonce, appOrigin, redirectUri });
   await repository.saveOAuthState({
     provider,
-    stateHash: hashToken(state),
+    stateHash: hashToken(nonce),
     expiresAt: new Date(Date.now() + 10 * 60 * 1000)
   });
   return strategy.authorizationUrl(state);
 }
 
-function redirectWithError(message) {
-  const destination = new URL(config.appRedirectUrl);
+function redirectWithError(message, stateData = null) {
+  const destination = new URL(stateData?.redirectUri || config.appRedirectUrl);
   destination.searchParams.set('error', message);
+  if (stateData?.appOrigin) destination.searchParams.set('app_origin', stateData.appOrigin);
   return destination.toString();
 }
 
 async function completeOAuth(provider, query) {
-  if (query.error) return redirectWithError('El inicio de sesión fue cancelado');
+  if (query.error) {
+    let stateData = null;
+    try {
+      stateData = readOAuthState(query.state);
+    } catch {
+      stateData = null;
+    }
+    return redirectWithError('El inicio de sesión fue cancelado', stateData);
+  }
   const { code, state } = query;
   if (typeof code !== 'string' || typeof state !== 'string') {
     return redirectWithError('Respuesta OAuth incompleta');
   }
-  const validState = await repository.consumeOAuthState({ provider, stateHash: hashToken(state) });
-  if (!validState) return redirectWithError('El estado OAuth es inválido o expiró');
+  let stateData;
+  try {
+    stateData = readOAuthState(state);
+  } catch {
+    return redirectWithError('El estado OAuth es inválido o expiró');
+  }
+  const validState = await repository.consumeOAuthState({
+    provider,
+    stateHash: hashToken(stateData.nonce)
+  });
+  if (!validState) return redirectWithError('El estado OAuth es inválido o expiró', stateData);
   const strategy = getStrategy(provider);
   const profile = await strategy.profile(code);
   let account;
@@ -132,8 +220,9 @@ async function completeOAuth(provider, query) {
     codeHash: hashToken(oneTimeCode),
     expiresAt: new Date(Date.now() + config.oauthCodeTtlSeconds * 1000)
   });
-  const destination = new URL(config.appRedirectUrl);
+  const destination = new URL(stateData.redirectUri || config.appRedirectUrl);
   destination.searchParams.set('codigo', oneTimeCode);
+  if (stateData.appOrigin) destination.searchParams.set('app_origin', stateData.appOrigin);
   return destination.toString();
 }
 

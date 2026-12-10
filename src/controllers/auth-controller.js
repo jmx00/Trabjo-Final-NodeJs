@@ -14,7 +14,7 @@ module.exports = {
     res.json(await authService.login(req.body));
   },
   beginOAuth: async (req, res) => {
-    res.redirect(await authService.beginOAuth(req.params.provider));
+    res.redirect(await authService.beginOAuth(req.params.provider, req.query));
   },
   completeOAuth: async (req, res) => {
     res.redirect(await authService.completeOAuth(req.params.provider, req.query));

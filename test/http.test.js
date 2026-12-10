@@ -3,6 +3,10 @@ const assert = require('node:assert/strict');
 
 process.env.DATABASE_URL = 'postgresql://test:test@127.0.0.1:5432/test';
 process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-local-tests';
+process.env.OAUTH_RETURN_ORIGINS = 'https://app.example';
+process.env.GOOGLE_CLIENT_ID = 'test-client-id';
+process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+process.env.GOOGLE_CALLBACK_URL = 'https://auth.example/api/auth/google/callback';
 const app = require('../src/app');
 const server = app.listen(0);
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -33,6 +37,49 @@ test('registration validates input before touching the database', async () => {
     error: 'Datos inválidos',
     detalles: ['correo: formato inválido']
   });
+});
+
+test('OAuth rejects unapproved app origins and native redirect URIs', async () => {
+  const originResponse = await fetch(
+    `${baseUrl}/api/auth/google?app_origin=https%3A%2F%2Fevil.example`
+  );
+  assert.equal(originResponse.status, 400);
+  assert.match((await originResponse.json()).error, /no está autorizado/);
+
+  const redirectResponse = await fetch(
+    `${baseUrl}/api/auth/google?redirect_uri=https%3A%2F%2Fevil.example%2Fcallback`
+  );
+  assert.equal(redirectResponse.status, 400);
+  assert.match((await redirectResponse.json()).error, /no está autorizado/);
+});
+
+test('OAuth result returns the one-time code to an allowlisted opener without displaying it', async () => {
+  const code = 'A'.repeat(43);
+  const response = await fetch(
+    `${baseUrl}/api/auth/oauth/resultado?codigo=${code}&app_origin=https%3A%2F%2Fapp.example`
+  );
+  const html = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.match(html, /postMessage/);
+  assert.match(html, /https:\/\/app\.example/);
+  assert.match(html, /history\.replaceState/);
+  assert.doesNotMatch(html, /Código de un solo uso/);
+  assert.doesNotMatch(html, new RegExp(`<code>${code}<\\/code>`));
+});
+
+test('OAuth result does not send the code to an unapproved origin', async () => {
+  const code = 'B'.repeat(43);
+  const response = await fetch(
+    `${baseUrl}/api/auth/oauth/resultado?codigo=${code}&app_origin=https%3A%2F%2Fevil.example`
+  );
+  const html = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(html, /postMessage/);
+  assert.doesNotMatch(html, new RegExp(code));
+  assert.doesNotMatch(html, /Código de un solo uso/);
 });
 
 test.after(() => new Promise((resolve) => server.close(resolve)));
