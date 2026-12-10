@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 process.env.DATABASE_URL = 'postgresql://test:test@127.0.0.1:5432/test';
 process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-local-tests';
-process.env.OAUTH_RETURN_ORIGINS = 'https://app.example';
+process.env.OAUTH_RETURN_ORIGINS = 'https://app.example,http://localhost:8081';
 process.env.GOOGLE_CLIENT_ID = 'test-client-id';
 process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
 process.env.GOOGLE_CALLBACK_URL = 'https://auth.example/api/auth/google/callback';
@@ -67,6 +67,17 @@ test('OAuth result returns the one-time code to an allowlisted opener without di
   assert.match(html, /history\.replaceState/);
   assert.doesNotMatch(html, /Código de un solo uso/);
   assert.doesNotMatch(html, new RegExp(`<code>${code}<\\/code>`));
+});
+
+test('OAuth result permits the default Expo web development origin', async () => {
+  const response = await fetch(
+    `${baseUrl}/api/auth/oauth/resultado?codigo=${'C'.repeat(43)}&app_origin=http%3A%2F%2Flocalhost%3A8081`
+  );
+  const html = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(html, /postMessage/);
+  assert.match(html, /http:\/\/localhost:8081/);
 });
 
 test('OAuth result does not send the code to an unapproved origin', async () => {

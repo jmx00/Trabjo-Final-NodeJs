@@ -12,7 +12,7 @@ if (process.env.JWT_SECRET.length < 32) {
 const verificationCodeTtlMinutes = Number(process.env.VERIFICATION_CODE_TTL_MINUTES || 15);
 const oauthCodeTtlSeconds = Number(process.env.OAUTH_CODE_TTL_SECONDS || 300);
 const oauthReturnOrigins = (process.env.OAUTH_RETURN_ORIGINS ||
-  'http://localhost:8083,http://127.0.0.1:8083')
+  'http://localhost:8081,http://127.0.0.1:8081,http://localhost:8083,http://127.0.0.1:8083')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
