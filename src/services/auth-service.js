@@ -167,11 +167,18 @@ async function beginOAuth(provider, query = {}) {
   return strategy.authorizationUrl(state);
 }
 
-function redirectWithError(message, stateData = null) {
-  const destination = new URL(stateData?.redirectUri || config.appRedirectUrl);
-  destination.searchParams.set('error', message);
-  if (stateData?.appOrigin) destination.searchParams.set('app_origin', stateData.appOrigin);
+function buildOAuthRedirect(stateData, valueType, value) {
+  const isWebApp = Boolean(stateData?.appOrigin && !stateData?.redirectUri);
+  const destination = new URL(stateData?.redirectUri || stateData?.appOrigin || config.appRedirectUrl);
+  const parameter = valueType === 'code'
+    ? isWebApp ? 'oauth_code' : 'codigo'
+    : isWebApp ? 'oauth_error' : 'error';
+  destination.searchParams.set(parameter, value);
   return destination.toString();
+}
+
+function redirectWithError(message, stateData = null) {
+  return buildOAuthRedirect(stateData, 'error', message);
 }
 
 async function completeOAuth(provider, query) {
@@ -220,10 +227,7 @@ async function completeOAuth(provider, query) {
     codeHash: hashToken(oneTimeCode),
     expiresAt: new Date(Date.now() + config.oauthCodeTtlSeconds * 1000)
   });
-  const destination = new URL(stateData.redirectUri || config.appRedirectUrl);
-  destination.searchParams.set('codigo', oneTimeCode);
-  if (stateData.appOrigin) destination.searchParams.set('app_origin', stateData.appOrigin);
-  return destination.toString();
+  return buildOAuthRedirect(stateData, 'code', oneTimeCode);
 }
 
 async function exchangeOAuthCode(body) {
@@ -242,6 +246,7 @@ module.exports = {
   beginOAuth,
   completeOAuth,
   exchangeOAuthCode,
+  buildOAuthRedirect,
   async profile(id) {
     const account = await repository.findAccountById(id);
     if (!account) throw new HttpError(404, 'Cuenta no encontrada');

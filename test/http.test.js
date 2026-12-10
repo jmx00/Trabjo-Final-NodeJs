@@ -8,6 +8,7 @@ process.env.GOOGLE_CLIENT_ID = 'test-client-id';
 process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
 process.env.GOOGLE_CALLBACK_URL = 'https://auth.example/api/auth/google/callback';
 const app = require('../src/app');
+const authService = require('../src/services/auth-service');
 const server = app.listen(0);
 const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -51,6 +52,24 @@ test('OAuth rejects unapproved app origins and native redirect URIs', async () =
   );
   assert.equal(redirectResponse.status, 400);
   assert.match((await redirectResponse.json()).error, /no está autorizado/);
+});
+
+test('OAuth redirects back to web and native apps using platform-specific parameters', () => {
+  const webReturn = new URL(authService.buildOAuthRedirect(
+    { appOrigin: 'https://app.example', redirectUri: null },
+    'code',
+    'one-time-code'
+  ));
+  assert.equal(webReturn.origin, 'https://app.example');
+  assert.equal(webReturn.searchParams.get('oauth_code'), 'one-time-code');
+
+  const nativeReturn = new URL(authService.buildOAuthRedirect(
+    { appOrigin: null, redirectUri: 'backendpersonal://oauth' },
+    'code',
+    'one-time-code'
+  ));
+  assert.equal(nativeReturn.protocol, 'backendpersonal:');
+  assert.equal(nativeReturn.searchParams.get('codigo'), 'one-time-code');
 });
 
 test('OAuth result returns the one-time code to an allowlisted opener without displaying it', async () => {
