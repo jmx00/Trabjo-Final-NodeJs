@@ -3,4 +3,6 @@ node_modules/
 **/.env
 npm-debug.log*
 coverage/
+mobile-expo/dist/
+mobile-expo/.expo/
 .DS_Store

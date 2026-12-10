@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Backend Personal",
+    "slug": "backend-personal-mobile",
+    "version": "1.0.0",
+    "scheme": "backendpersonal",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-secure-store",
+      "@react-native-community/datetimepicker"
+    ],
+    "android": {
+      "package": "com.backendpersonal.mobile"
+    },
+    "ios": {
+      "bundleIdentifier": "com.backendpersonal.mobile"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "534efe27-a620-4001-b4b8-3bea391fde99"
+      }
+    },
+    "owner": "j.mx.0.0"
+  }
+}

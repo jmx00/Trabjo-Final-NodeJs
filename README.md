@@ -10,9 +10,9 @@ Implementación inicial de la evaluación del SENA para Node.js 20.12+, Express 
 
 | Microservicio | Rama requerida | Plataforma | URL pública HTTPS |
 |---|---|---|---|
-| Autenticación | `srv-autenticacion` | Pendiente de tu despliegue | Pendiente |
-| Gestión de personal | `srv-gestion` | Pendiente de tu despliegue | Pendiente |
-| Reportes | `srv-reportes` | Pendiente de tu despliegue | Pendiente |
+| Autenticación | `srv-autenticacion` | Render | https://srv-autenticacion-btn9.onrender.com |
+| Gestión de personal | `srv-gestion` | Render | https://srv-gestion-50n8.onrender.com |
+| Reportes | `srv-reportes` | Render | https://srv-reportes-596i.onrender.com |
 
 ```text
 React Native ──JWT──> Autenticación
@@ -22,7 +22,17 @@ React Native ──JWT──> Autenticación
                             Autenticación ──> Supabase / authentication
 ```
 
-La app móvil queda fuera de esta evaluación. Cada servicio es autocontenido, con sus capas `routes → middleware → controllers/services → repositories/models`, configuración, `package.json` y comando `npm start`. Las carpetas de este espacio de trabajo sirven para ejecutar y probar localmente. En GitHub, cada servicio vive en la raíz de su rama (`srv-autenticacion`, `srv-gestion` o `srv-reportes`); `main` conserva la documentación, SQL, colección Postman y evidencias. Las ramas de servicios son independientes y no se fusionan entre sí ni con `main`.
+La app móvil Expo está en `mobile-expo/` y consume los servicios desplegados. Cada microservicio es autocontenido, con sus capas `routes → middleware → controllers/services → repositories/models`, configuración, `package.json` y comando `npm start`. En GitHub, cada servicio vive en la raíz de su rama (`srv-autenticacion`, `srv-gestion` o `srv-reportes`); `main` conserva la documentación, SQL, colección Postman, evidencias y la app móvil.
+
+### App móvil Expo
+
+```powershell
+cd mobile-expo
+npm install
+npx expo start
+```
+
+Para abrir la app en un navegador de escritorio y revisar los errores con más facilidad, ejecuta `npm run web` desde `mobile-expo/`. La app incluye login/OAuth, CRUD con modales y validaciones para todas las entidades de gestión, y descarga del reporte PDF. Consulta [mobile-expo/README.md](./mobile-expo/README.md) para más detalles. Las URLs de Render se pueden cambiar desde la pestaña **Servicios**.
 
 ## Requisitos
 
